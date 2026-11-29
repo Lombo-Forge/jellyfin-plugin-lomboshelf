@@ -62,5 +62,5 @@ against a real Farewell, Visa or Tier. See the README's "What is not verified".
 
 `KeepSendsName`: unit tests cover the body with and without it, the name cleaning, a failed lookup and that the name comes only
 from the claim. The real-Jellyfin harness has a check for it (the fake Farewell records the body; it proves the caller's real
-user name arrives as `by` and appears in no answer), written on 2026-11-22 but **not yet run**. Not verified: a call to a real
+user name arrives as `by` and appears in no answer), and it has passed (see the README). Not verified: a call to a real
 LomboFarewell 0.3.0 with its per-person limit on, and that the log holds no name in a real Jellyfin (the code logs a fixed line only).
