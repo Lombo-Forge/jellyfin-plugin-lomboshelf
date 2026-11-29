@@ -113,7 +113,7 @@ Not run, and so unverified:
 - Genre rows, the "Continue watching" and keep-watching rows (the test library had no genres and no watch history), the next-season prompt (needs Jellyfin Enhanced, not installed), the header menu and the settings page's own screen (the routes behind it were called directly, the page was never opened).
 - Real clients: TV layouts and focus, phones and tablets beyond one narrow browser window, other browsers.
 - Loading order when LomboShelf starts before File Transformation (in the test File Transformation loaded first), upgrading and uninstalling, other Jellyfin versions, and a large real library.
-- Installing from a plugin repository: the release zip, its checksum and the manifest entry were never built or fetched.
+- Installing from the plugin repository on a real server. The release zips, their checksums and the manifest entries exist.
 - One console error, "Incorrect locale information provided", came from Jellyfin's own `main` bundle in headless Chromium; it was not compared with a run without the plugin.
 - The CSS beyond the Home page was not looked at, and there is no CSS linter. JavaScript is checked with ESLint and 34 jsdom tests (`npm test`).
 
