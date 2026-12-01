@@ -5,7 +5,7 @@
   <a href="https://github.com/Lombo-Forge/jellyfin-plugin-lomboshelf/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Lombo-Forge/jellyfin-plugin-lomboshelf/ci.yml?branch=main&label=CI"></a>
   <a href="https://github.com/Lombo-Forge/jellyfin-plugin-lomboshelf/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Lombo-Forge/jellyfin-plugin-lomboshelf?include_prereleases"></a>
   <img alt="Jellyfin 12.x" src="https://img.shields.io/badge/Jellyfin-12.x-blue">
-  <img alt="Status: early" src="https://img.shields.io/badge/status-early%2C%20one%20real%20test-orange">
+  <img alt="Status: early" src="https://img.shields.io/badge/status-early%2C%20throwaway%20tests%20only-orange">
   <a href="https://ko-fi.com/datlombardo"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white"></a>
 </p>
 
@@ -14,7 +14,7 @@
 A streaming-style Home for Jellyfin's web client: a Resume card, Keep watching, New this week, one row per genre, genre
 chips on the Movies and Shows pages, an optional next-season prompt, and a dark theme whose colours you set.
 
-> **Status: early. Released as 0.2.1; it has worked in one real test.** The storage tags, keep button and travel card are new in 0.2.0, off by default, and have only run against stand-in services. The JavaScript and CSS in [`web/`](web) are tested in jsdom, and the C# plugin in [`plugin/`](plugin) has 166 unit tests. On 2026-11-21 it ran once in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else is untested, see [what is not verified](#what-is-not-verified). Installing from the plugin repository is described in [docs/design.md](docs/design.md); it has not been tried on a real server.
+> **Status: early. Released as 0.2.2; it has only been tried against a throwaway Jellyfin, never on a real server.** The storage tags, keep button and travel card are new in 0.2.0, off by default, and have only run against stand-in services. The JavaScript and CSS in [`web/`](web) are tested in jsdom, and the C# plugin in [`plugin/`](plugin) has 166 unit tests. On 2026-11-21 it ran in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else is untested, see [what is not verified](#what-is-not-verified). Installing from the plugin repository is described in [docs/design.md](docs/design.md); it has not been tried on a real server.
 
 ## Contents
 
@@ -40,7 +40,7 @@ chips on the Movies and Shows pages, an optional next-season prompt, and a dark 
 | Travel card | Off by default. A small collapsed "Travelling?" card on Home where a signed-in person can allow sign-in from abroad for themselves, through LomboVisa's self-service API; the server makes the call, so the browser never holds Visa's token. |
 | Theme | Dark, with colours as settings. Can be switched off. |
 
-Works in the browser and the phone apps that embed Jellyfin's web client. Jellyfin's native apps ignore it.
+Made for the browser and the phone apps that embed Jellyfin's web client; real phones and tablets have [not been tried](#what-is-not-verified). Jellyfin's native apps ignore it.
 
 ## Try the web files by hand
 
@@ -56,7 +56,7 @@ add this to the page (for example with a custom-JavaScript plugin you already tr
 
 ## Install in a minute
 
-The plugin zip and its manifest entry exist (0.2.1), but nobody has installed it from the repository on a real server yet, so treat these steps as untested.
+The plugin zip and its manifest entry exist (0.2.2), but nobody has installed it from the repository on a real server yet, so treat these steps as untested.
 
 1. Install the **File Transformation** plugin.
 2. Dashboard, Plugins, Repositories, add the Lombo repository URL (`https://lombo-forge.github.io/lombo/manifest.json`), then install LomboShelf and restart Jellyfin.
