@@ -14,7 +14,7 @@
 A streaming-style Home for Jellyfin's web client: a Resume card, Keep watching, New this week, one row per genre, genre
 chips on the Movies and Shows pages, an optional next-season prompt, and a dark theme whose colours you set.
 
-> **Status: early. Released as 0.2.2; it has only been tried against a throwaway Jellyfin, never on a real server.** The storage tags, keep button and travel card are new in 0.2.0, off by default, and have only run against stand-in services. The JavaScript and CSS in [`web/`](web) are tested in jsdom, and the C# plugin in [`plugin/`](plugin) has 166 unit tests. On 2026-11-21 it ran in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else is untested, see [what is not verified](#what-is-not-verified). Installing from the plugin repository is described in [docs/design.md](docs/design.md); it has not been tried on a real server.
+> **Status: early. Released as 0.2.2; it has only been tried against a throwaway Jellyfin, never on a real server.** The storage tags, keep button and travel card are new in 0.2.0, off by default, and have only run against stand-in services. The JavaScript and CSS in [`web/`](web) are tested in jsdom, and the C# plugin in [`plugin/`](plugin) has 166 unit tests. On 2026-11-21 it ran in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else is untested, see [what is not verified](#what-is-not-verified). On 2026-12-01 it was installed from the public plugin repository into a throwaway Jellyfin 12.4 (with File Transformation 3.0.3.0): Jellyfin accepted the 0.2.2.0 checksum, the plugin showed Active after a restart, the asset and settings routes answered as designed, and its settings page showed in headless Chromium at desktop and phone widths. It has not been tried on a real server; the steps are in [docs/design.md](docs/design.md).
 
 ## Contents
 
@@ -56,7 +56,7 @@ add this to the page (for example with a custom-JavaScript plugin you already tr
 
 ## Install in a minute
 
-The plugin zip and its manifest entry exist (0.2.2), but nobody has installed it from the repository on a real server yet, so treat these steps as untested.
+The plugin zip and its manifest entry exist (0.2.2), and installing from the repository worked in a throwaway Jellyfin 12.4 (2026-12-01), but nobody has done it on a real server yet.
 
 1. Install the **File Transformation** plugin.
 2. Dashboard, Plugins, Repositories, add the Lombo repository URL (`https://lombo-forge.github.io/lombo/manifest.json`), then install LomboShelf and restart Jellyfin.
@@ -113,7 +113,7 @@ Not run, and so unverified:
 - Genre rows, the "Continue watching" and keep-watching rows (the test library had no genres and no watch history), the next-season prompt (needs Jellyfin Enhanced, not installed), the header menu and the settings page's own screen (the routes behind it were called directly, the page was never opened).
 - Real clients: TV layouts and focus, phones and tablets beyond one narrow browser window, other browsers.
 - Loading order when LomboShelf starts before File Transformation (in the test File Transformation loaded first), upgrading and uninstalling, other Jellyfin versions, and a large real library.
-- Installing from the plugin repository on a real server. The release zips, their checksums and the manifest entries exist.
+- Installing from the plugin repository on a real server (it worked once in a throwaway Jellyfin 12.4).
 - One console error, "Incorrect locale information provided", came from Jellyfin's own `main` bundle in headless Chromium; it was not compared with a run without the plugin.
 - The CSS beyond the Home page was not looked at, and there is no CSS linter. JavaScript is checked with ESLint and 34 jsdom tests (`npm test`).
 
