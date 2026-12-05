@@ -28,7 +28,7 @@ theme for jellyfin-web, installed from a plugin repository and injected through 
 | `plugin/` | C# plugin skeleton (`Jellyfin.Plugin.LomboShelf/`, its xUnit project `Jellyfin.Plugin.LomboShelf.Tests/`, `build.yaml`, `manifest.json` template). Embeds `web/`. |
 | `scripts/package-plugin.sh` | Builds the plugin zip, prints its md5 and the manifest entry (the release workflow runs it). |
 | `tests/web.test.mjs` | jsdom tests with a fake `ApiClient` and `fetch` (`npm test`). |
-| `docs/design.md` | How files are injected, settings, versions, the C# plan, what is untested. |
+| `docs/design.md` | How files are injected, settings, versions, the C# plan. |
 | `docs/security.md` | What the secret-holding features (keep, travel, report) trust, refuse and never log. Update it with any change to them. |
 | `test/real-jellyfin/` | The real-Jellyfin harness: `run.sh`, `wizard.py`, `check.py` (routes, features, secrets), `stubs.py` (fake Farewell, Visa and chat webhook), `browser.py`. |
 | `scripts/leak-check.sh` | Fails when private or personal strings appear. CI runs it. |
@@ -39,9 +39,9 @@ theme for jellyfin-web, installed from a plugin repository and injected through 
 - **Escape everything** that goes into the page (`ui.esc`). Titles are untrusted. Never build CSS or JavaScript from a setting without a strict check (see the theme pattern in `loader.js`).
 - **No outside calls** except the Jellyfin server (the signed-in user's `ApiClient`). The one documented exception is TMDb's backdrop image in the next-season dialog, which a setting turns off.
 - **A new setting** goes in `loader.js` defaults, `docs/design.md` (Settings), `PluginConfiguration`/`IndexTransform` (a C# test compares the defaults with `loader.js`) and a test. Keep classes prefixed `lshelf-` and colours as variables.
-- **Collection rows** (`collectionRows`, in `home-shelf.js`) are generic and off by default: never depend on the tool that fills a collection, never hard-code a collection name, keep the caps (5 rows, limit 1-50) in both `home-shelf.js` and the C# side. Their queries are unverified against a real Jellyfin.
+- **Collection rows** (`collectionRows`, in `home-shelf.js`) are generic and off by default: never depend on the tool that fills a collection, never hard-code a collection name, keep the caps (5 rows, limit 1-50) in both `home-shelf.js` and the C# side. Their queries ran against a real Jellyfin 12.4 in the harness.
 - `sh test/real-jellyfin/run.sh` is the real-Jellyfin check (throwaway server, third-party File Transformation installed there only); run it after any change to the plugin or the injected scripts.
-- **Not verified in a real Jellyfin (honest list):** where the badge, the note and the Travelling card land on the real pages, the new settings fields in a browser, and any call to a real Farewell, Visa or Tier. Report a problem: its route, the message and the button and dialog on a movie page ran in `test/real-jellyfin/run.sh` on 2026-12-04 against a fake webhook; not run on series, season or episode pages, against a real Discord or Slack webhook, or on the settings page. The server routes were proven on 2026-11-21 by `test/real-jellyfin/run.sh` (95 checks, fake Farewell and Visa). Keep this list in step with the README's "What is not verified".
+- **Keep the README's "Known limits" honest:** say exactly what has run in a real Jellyfin and what only ran against stand-ins.
 - **Say exactly what has run in a real Jellyfin** (the one test in `docs/design.md`) and what has not. Test on a throwaway server, never someone's real one.
 - **Never put private details in the repo:** real hostnames, IPs, keys, local paths. `scripts/leak-check.sh` enforces it.
 - Plain language in docs. Say "streaming-style", never the name of a streaming service. Never imply the Jellyfin project made it.

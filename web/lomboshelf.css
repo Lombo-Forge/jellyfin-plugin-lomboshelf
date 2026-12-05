@@ -5,7 +5,7 @@
  *
  * Colours are CSS variables. loader.js sets them from the plugin settings; the values below are the defaults.
  * Everything under "Theme" is skipped when the plugin setting "Theme" is off (class lshelf-no-theme on <html>).
- * Class names checked against jellyfin-web 12.x only by reading; see docs/design.md ("What is untested").
+ * Class names checked against jellyfin-web 12.x only by reading; see the README ("Known limits").
  */
 :root {
   --lshelf-bg: #141414;
