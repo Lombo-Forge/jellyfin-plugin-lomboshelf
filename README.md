@@ -24,6 +24,7 @@ chips on the Movies and Shows pages, an optional next-season prompt, and a dark 
 - [Settings](#settings)
 - [What is not verified](#what-is-not-verified)
 - [FAQ](#faq)
+- [Go further](#go-further)
 - [Contributing and licence](#contributing-and-licence)
 
 ## What you get
@@ -136,6 +137,16 @@ Not run, and so unverified:
 **Does it send data anywhere?** Only to your Jellyfin server. The next-season dialog can show a backdrop from TMDb's image server; set `nextSeason.showArt` to false to avoid that.
 
 **Why a plugin and not the JavaScript Injector?** Fewer moving parts to install and update, and settings in one place. The injector route still works for the web files.
+
+## Go further
+
+The quick start above is the whole app; nothing here is needed to use it. When you want more:
+
+- **Tune it:** every setting is in [Settings](#settings), set on the plugin's page in Jellyfin.
+- **Change what it does:** open this repository in a coding agent and ask for the change; its `adapt` skill
+  (`.claude/skills/adapt/`) keeps the safety checks in place. How the code is laid out: [docs/design.md](docs/design.md).
+- **Wire it into a whole server**, next to the other Lombo-Forge apps, the way the author's is:
+  [the map](https://github.com/Lombo-Forge/lombo/blob/main/docs/integrate.md).
 
 ## Contributing and licence
 
