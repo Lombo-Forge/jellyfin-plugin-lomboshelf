@@ -25,6 +25,9 @@ public interface IItemAccess
 
     /// <summary>The Jellyfin user name of a verified caller; null when the user is not found.</summary>
     string? UserName(Guid userId);
+
+    /// <summary>A movie, series, season or episode the user can see, for a problem report; null for anything else.</summary>
+    ReportItem? Describe(Guid itemId, Guid userId);
 }
 
 public sealed class JellyfinItemAccess : IItemAccess
@@ -39,6 +42,25 @@ public sealed class JellyfinItemAccess : IItemAccess
     }
 
     public string? UserName(Guid userId) => _users.GetUserById(userId)?.Username;
+
+    public ReportItem? Describe(Guid itemId, Guid userId)
+    {
+        var user = _users.GetUserById(userId);
+        var item = user is null ? null : _library.GetItemById(itemId);
+        if (user is null || item is null || !item.IsVisible(user))
+        {
+            return null;
+        }
+
+        return item switch
+        {
+            Episode e => new ReportItem("Episode", e.Name, e.SeriesName, e.IndexNumber, e.ParentIndexNumber, null),
+            Season s => new ReportItem("Season", s.Name, s.SeriesName, s.IndexNumber, null, null),
+            Series s => new ReportItem("Series", s.Name, null, null, null, null),
+            Movie m => new ReportItem("Movie", m.Name, null, null, null, m.ProductionYear),
+            _ => null
+        };
+    }
 
     public ItemFacts? Find(Guid itemId, Guid userId)
     {

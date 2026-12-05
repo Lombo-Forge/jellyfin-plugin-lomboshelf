@@ -109,4 +109,18 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Only in a save request: true clears the stored Visa token. Not saved.</summary>
     [XmlIgnore]
     public bool ClearVisaToken { get; set; }
+
+    // report a problem (off by default; the server posts the report to the admin's webhook)
+    public bool ReportEnabled { get; set; }
+
+    /// <summary>SECRET (a Discord or Slack-style webhook URL holds its own key). Same handling as FarewellToken: never sent to a browser, never logged.</summary>
+    public string ReportWebhookUrl { get; set; } = string.Empty;
+
+    /// <summary>Only in answers to the settings page: true when a webhook is stored. Not saved.</summary>
+    [XmlIgnore]
+    public bool ReportWebhookUrlSet { get; set; }
+
+    /// <summary>Only in a save request: true clears the stored webhook. Not saved.</summary>
+    [XmlIgnore]
+    public bool ClearReportWebhookUrl { get; set; }
 }

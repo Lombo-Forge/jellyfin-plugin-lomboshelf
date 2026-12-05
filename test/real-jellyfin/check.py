@@ -146,8 +146,11 @@ check(
 scratch = os.environ.get("LF_SCRATCH", ".scratch-jf")
 farewell_token = os.environ.get("LF_FAREWELL_TOKEN", "")
 visa_token = os.environ.get("LF_VISA_TOKEN", "")
-if not farewell_token or not visa_token:
-    print("[FAIL] LF_FAREWELL_TOKEN and LF_VISA_TOKEN must be set (run.sh does it)")
+webhook_key = os.environ.get("LF_WEBHOOK_KEY", "")
+if not farewell_token or not visa_token or not webhook_key:
+    print(
+        "[FAIL] LF_FAREWELL_TOKEN, LF_VISA_TOKEN and LF_WEBHOOK_KEY must be set (run.sh does it)"
+    )
     sys.exit(1)
 FAREWELL = "http://127.0.0.1:18098"
 VISA = "http://127.0.0.1:18097"
@@ -219,6 +222,7 @@ routes = [
     ("POST", "/LomboShelf/keep", {"itemId": space}),
     ("GET", "/LomboShelf/travel", None),
     ("POST", "/LomboShelf/travel", {"days": 3}),
+    ("POST", "/LomboShelf/report", {"itemId": space, "reason": "audio"}),
 ]
 for m, p, b in routes:
     check(
@@ -588,6 +592,139 @@ check(
     and call("GET", f"/LomboShelf/storage/{space}", token=admin)[0] == 200,
 )
 
+# 7b. Report a problem: the server builds the title, cleans and defangs the note, and posts it to the webhook (a fake one).
+WEBHOOK = f"http://127.0.0.1:18100/hook/{webhook_key}"
+# Travel is off and its token cleared since section 7; every save below keeps it that way and keeps the other tokens.
+rep_on = {
+    **on,
+    "TravelEnabled": False,
+    "ReportEnabled": True,
+    "FarewellToken": "",
+    "VisaToken": "",
+}
+code, saved = call(
+    "POST",
+    "/LomboShelf/config",
+    {**rep_on, "ReportWebhookUrl": WEBHOOK},
+    admin,
+)
+check("report: the setting and webhook are saved", code == 200)
+check(
+    "report: the settings answer says a webhook is saved but does not return it",
+    dct(saved).get("ReportWebhookUrlSet") is True
+    and not dct(saved).get("ReportWebhookUrl"),
+)
+check(
+    "report: reading the settings back gives a blank webhook and the set flag",
+    dct(call("GET", "/LomboShelf/config", token=admin)[1]).get("ReportWebhookUrlSet")
+    is True,
+)
+check(
+    "index.html: the report switch is on",
+    '"report":true' in str(call("GET", "/web/index.html")[1]),
+)
+code, _ = call(
+    "POST",
+    "/LomboShelf/report",
+    {
+        "itemId": space,
+        "reason": "audio",
+        "note": "hi @everyone <@123> <#45> <@&67>\n\n  line\ttwo\u0007",
+    },
+    viewer,
+)
+check("report: a viewer's report gives 204", code == 204)
+hooks = calls_of("webhook")
+want = (
+    "**Problem reported:** Space Test (2020): Wrong audio language. From lf-viewer.\n"
+    "> hi @\u200beveryone <\u200b@\u200b123> <\u200b#45> <\u200b@\u200b&67> line two"
+)
+check(
+    "report: the webhook got one message, title built by the server, note cleaned and defanged",
+    len(hooks) == 1 and hooks[0]["body"] == {"content": want, "text": want},
+)
+if hooks and hooks[0]["body"] != {"content": want, "text": want}:
+    print("  got:", json.dumps(hooks[0]["body"]))
+check(
+    "report: the webhook was called at its own path with a User-Agent",
+    len(hooks) == 1
+    and hooks[0]["path"] == "/hook"
+    and "LomboShelf" in hooks[0]["auth_ok"],
+)
+code, _ = call(
+    "POST", "/LomboShelf/report", {"itemId": space, "reason": "sync"}, viewer
+)
+check("report: the same person and title again inside 10 minutes gets 429", code == 429)
+for bad in (
+    {"itemId": city, "reason": "loud"},
+    {"itemId": city, "reason": "audio", "title": "Fake title"},
+    {"itemId": "zzz", "reason": "audio"},
+    {"reason": "audio"},
+):
+    check(
+        f"report: body {json.dumps(bad)} gets 400",
+        call("POST", "/LomboShelf/report", bad, viewer)[0] == 400,
+    )
+check(
+    "report: an id that is not in the library gets 404",
+    call(
+        "POST",
+        "/LomboShelf/report",
+        {"itemId": "0" * 31 + "1", "reason": "audio"},
+        viewer,
+    )[0]
+    == 404,
+)
+check(
+    "report: anonymous gets 401",
+    call("POST", "/LomboShelf/report", {"itemId": city, "reason": "audio"})[0] == 401,
+)
+call(
+    "POST",
+    "/LomboShelf/config",
+    {**rep_on, "ReportWebhookUrl": "http://127.0.0.1:18099/hook"},
+    admin,
+)
+code, body = call(
+    "POST", "/LomboShelf/report", {"itemId": city, "reason": "other"}, admin
+)
+check(
+    "report: a webhook that is not there gives 503 with no detail",
+    code == 503
+    and body == {"ok": False, "message": "could not send the report right now"},
+)
+call(
+    "POST",
+    "/LomboShelf/config",
+    {**rep_on, "ReportWebhookUrl": WEBHOOK},
+    admin,
+)
+check(
+    "report: a failed send does not use up the person's turn",
+    call("POST", "/LomboShelf/report", {"itemId": city, "reason": "other"}, admin)[0]
+    == 204,
+)
+check(
+    "report: the webhook got exactly the two good reports",
+    len(calls_of("webhook")) == 2,
+)
+code, _ = call(
+    "POST",
+    "/LomboShelf/config",
+    {**rep_on, "ReportWebhookUrl": ""},
+    admin,
+)
+check(
+    "report: a save with a blank webhook keeps the stored one",
+    code == 200
+    and call("POST", "/LomboShelf/report", {"itemId": ocean, "reason": "subs"}, viewer)[
+        0
+    ]
+    == 204,
+)
+# The browser step (browser.py, signed in as admin) reports Space at desktop width and Ocean at phone width: the admin has
+# reported only City so far, so neither is held by the 10-minute rule and the hourly cap of 5 is not reached.
+
 # 8. Nothing the plugin answered holds a token, and none of the feature answers hold a path or an address.
 # (The settings route is for administrators and does return the file paths and addresses, never the tokens; the
 # static files under /LomboShelf/web/ are code, not data.)
@@ -603,7 +740,7 @@ check(
     not any(
         tok in t
         for _, t in answers
-        for tok in (farewell_token, visa_token, "wrong-token-value")
+        for tok in (farewell_token, visa_token, "wrong-token-value", webhook_key)
     ),
 )
 check(
@@ -617,6 +754,7 @@ for needle in (
     "127.0.0.1:18097",
     "127.0.0.1:18098",
     "127.0.0.1:18099",
+    "127.0.0.1:18100",
 ):
     check(
         f"no route answer or page setting holds {needle!r}",

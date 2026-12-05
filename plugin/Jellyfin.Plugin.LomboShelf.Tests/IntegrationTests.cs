@@ -42,6 +42,14 @@ internal sealed class FakeItems : IItemAccess
     public ItemFacts? Find(Guid itemId, Guid userId) => Known.TryGetValue(itemId, out var f) ? f : null;
 
     public string? UserName(Guid userId) => Names.TryGetValue(userId, out var n) ? n : null;
+
+    /// <summary>Items a problem can be reported on; <see cref="HiddenFrom"/> hides one from one user.</summary>
+    public Dictionary<Guid, ReportItem> Reportable { get; } = new();
+
+    public HashSet<(Guid Item, Guid User)> HiddenFrom { get; } = new();
+
+    public ReportItem? Describe(Guid itemId, Guid userId) =>
+        !HiddenFrom.Contains((itemId, userId)) && Reportable.TryGetValue(itemId, out var r) ? r : null;
 }
 
 internal sealed class FakeFarewell : IFarewellClient

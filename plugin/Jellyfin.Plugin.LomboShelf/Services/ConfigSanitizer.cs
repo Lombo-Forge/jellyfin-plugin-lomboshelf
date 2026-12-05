@@ -78,7 +78,19 @@ public static class ConfigSanitizer
         return sent.Length == 0 ? (stored ?? string.Empty) : sent;
     }
 
-    /// <summary>A copy that is safe to send to a browser: both tokens are blank and the "...TokenSet" flags say whether one is stored.</summary>
+    /// <summary>The report webhook to save, by the same rule as <see cref="MergeToken"/>.</summary>
+    public static string MergeWebhook(PluginConfiguration incoming, string? stored)
+    {
+        if (incoming.ClearReportWebhookUrl)
+        {
+            return string.Empty;
+        }
+
+        var sent = (incoming.ReportWebhookUrl ?? string.Empty).Trim();
+        return sent.Length == 0 ? (stored ?? string.Empty) : sent;
+    }
+
+    /// <summary>A copy that is safe to send to a browser: the tokens and the webhook are blank and the "...Set" flags say whether one is stored.</summary>
     public static PluginConfiguration Redacted(PluginConfiguration c)
     {
         var copy = JsonSerializer.Deserialize<PluginConfiguration>(JsonSerializer.Serialize(c))!;
@@ -88,6 +100,9 @@ public static class ConfigSanitizer
         copy.VisaTokenSet = !string.IsNullOrEmpty(c.VisaToken);
         copy.VisaToken = string.Empty;
         copy.ClearVisaToken = false;
+        copy.ReportWebhookUrlSet = !string.IsNullOrEmpty(c.ReportWebhookUrl);
+        copy.ReportWebhookUrl = string.Empty;
+        copy.ClearReportWebhookUrl = false;
         return copy;
     }
 
@@ -152,6 +167,18 @@ public static class ConfigSanitizer
             if (c.VisaToken.Length == 0) errors.Add("The travel button needs the Visa token.");
         }
 
+        c.ReportWebhookUrl = (c.ReportWebhookUrl ?? string.Empty).Trim();
+        if (c.ReportWebhookUrl.Length > 0 && !IsWebhookUrl(c.ReportWebhookUrl))
+        {
+            // The text never repeats the address: it is a secret.
+            errors.Add("Report webhook: a full http:// or https:// address, at most 500 characters, with no spaces, user name or #fragment.");
+        }
+
+        if (c.ReportEnabled && c.ReportWebhookUrl.Length == 0)
+        {
+            errors.Add("The report button needs the webhook address.");
+        }
+
         if (c.StorageTagsEnabled && c.TiersFile.Length == 0)
         {
             errors.Add("Storage tags need the tiers file path.");
@@ -196,6 +223,12 @@ public static class ConfigSanitizer
 
         return u.GetLeftPart(UriPartial.Authority);
     }
+
+    /// <summary>An http or https address with a host and no user name, spaces or fragment. A path and query are allowed (webhooks have them).</summary>
+    public static bool IsWebhookUrl(string value) =>
+        value.Length <= MaxPath && !value.Any(ch => char.IsControl(ch) || char.IsWhiteSpace(ch)) && value.IndexOfAny(new[] { '#', '\\' }) < 0
+        && Uri.TryCreate(value, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps)
+        && u.UserInfo.Length == 0 && u.Host.Length > 0;
 
     public const int MaxCollectionRows = 5;
     public const int MaxCollectionLimit = 50;

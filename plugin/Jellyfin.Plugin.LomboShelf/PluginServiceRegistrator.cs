@@ -17,6 +17,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<IFarewellClient, FarewellClient>();
         serviceCollection.AddSingleton<TravelGuard>();
         serviceCollection.AddSingleton<IVisaClient, VisaClient>();
+        serviceCollection.AddSingleton<ReportGuard>();
+        serviceCollection.AddSingleton<IReportSender, WebhookSender>();
         serviceCollection.AddHostedService<StartupRegistration>();
     }
 }

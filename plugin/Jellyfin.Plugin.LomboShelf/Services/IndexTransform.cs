@@ -21,8 +21,9 @@ public static class IndexTransform
             {
                 ["theme"] = c.FeatureTheme, ["homeShelf"] = c.FeatureHomeShelf, ["browse"] = c.FeatureBrowse,
                 ["nextSeason"] = c.FeatureNextSeason, ["headerNav"] = c.FeatureHeaderNav,
-                // Only the three switches go to the browser; paths, addresses and tokens stay on the server.
-                ["storageTags"] = FeatureGate.StorageTags(c), ["keep"] = FeatureGate.Keep(c), ["travel"] = FeatureGate.Travel(c)
+                // Only the switches go to the browser; paths, addresses, tokens and the webhook stay on the server.
+                ["storageTags"] = FeatureGate.StorageTags(c), ["keep"] = FeatureGate.Keep(c), ["travel"] = FeatureGate.Travel(c),
+                ["report"] = FeatureGate.Report(c)
             },
             ["shelf"] = new Dictionary<string, object?>
             {

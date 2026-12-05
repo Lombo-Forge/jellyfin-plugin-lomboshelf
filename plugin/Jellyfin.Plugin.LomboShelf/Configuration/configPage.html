@@ -55,6 +55,11 @@
                 <div class="inputContainer"><label class="inputLabel" for="VisaUrl">Visa address (http:// or https://, host and port only)</label><input is="emby-input" type="text" id="VisaUrl"></div>
                 <div class="inputContainer"><label class="inputLabel" for="VisaToken">Visa token</label><input is="emby-input" type="password" id="VisaToken" autocomplete="new-password"><div class="fieldDescription" id="VisaTokenState"></div></div>
                 <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ClearVisaToken"><span>Remove the saved Visa token</span></label>
+                <h3>Report a problem (optional, off by default)</h3>
+                <p class="fieldDescription">Adds a "Report a problem" button to movie, show, season and episode pages. A signed-in viewer picks a reason and can add a short note; this server posts it to your webhook (Discord, or any service that takes a JSON "content" or "text" field). The webhook address is kept on the server and is never sent to a browser. Each viewer can report a title once every 10 minutes and at most 5 times an hour.</p>
+                <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ReportEnabled"><span>Show the report button</span></label>
+                <div class="inputContainer"><label class="inputLabel" for="ReportWebhookUrl">Webhook address (http:// or https://)</label><input is="emby-input" type="password" id="ReportWebhookUrl" autocomplete="new-password"><div class="fieldDescription" id="ReportWebhookUrlState"></div></div>
+                <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="ClearReportWebhookUrl"><span>Remove the saved webhook</span></label>
                 <h3>Other</h3>
                 <label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="NextSeasonShowArt"><span>Show backdrop art in the next-season dialog</span></label>
                 <div class="inputContainer"><label class="inputLabel" for="BrowseMergeLibraries">Libraries to merge when browsing (comma separated)</label><input is="emby-input" type="text" id="BrowseMergeLibraries"></div>
@@ -71,7 +76,7 @@
             var url = function () { return ApiClient.getUrl("LomboShelf/config"); };
             var bools = ["FeatureTheme", "FeatureHomeShelf", "FeatureBrowse", "FeatureNextSeason", "FeatureHeaderNav",
                 "ShelfResume", "ShelfKeepWatching", "ShelfNewThisWeek", "ShelfGenres", "NextSeasonShowArt",
-                "StorageTagsEnabled", "StorageTagsAdminsOnly", "KeepEnabled", "KeepSendsName", "TravelEnabled"];
+                "StorageTagsEnabled", "StorageTagsAdminsOnly", "KeepEnabled", "KeepSendsName", "TravelEnabled", "ReportEnabled"];
             var lists = ["BrowseMergeLibraries", "HeaderNavOrder", "HeaderNavHide"];
             var page = document.querySelector("#LomboShelfConfigPage");
             function el(id) { return page.querySelector("#" + id); }
@@ -103,6 +108,9 @@
                     el("VisaToken").value = "";
                     el("ClearVisaToken").checked = false;
                     el("VisaTokenState").textContent = c.VisaTokenSet ? "A token is saved. Leave this empty to keep it." : "No token saved.";
+                    el("ReportWebhookUrl").value = "";
+                    el("ClearReportWebhookUrl").checked = false;
+                    el("ReportWebhookUrlState").textContent = c.ReportWebhookUrlSet ? "A webhook is saved. Leave this empty to keep it." : "No webhook saved.";
                     el("CollectionRowsText").value = rowsToText(c.CollectionRows);
                     Dashboard.hideLoadingMsg();
                 }, function () { Dashboard.hideLoadingMsg(); Dashboard.alert("Could not load the LomboShelf settings."); });
@@ -119,9 +127,11 @@
                     c.ClearFarewellToken = el("ClearFarewellToken").checked;
                     c.VisaToken = el("VisaToken").value;
                     c.ClearVisaToken = el("ClearVisaToken").checked;
+                    c.ReportWebhookUrl = el("ReportWebhookUrl").value;
+                    c.ClearReportWebhookUrl = el("ClearReportWebhookUrl").checked;
                     c.CollectionRows = textToRows(el("CollectionRowsText").value);
                     ApiClient.ajax({ type: "POST", url: url(), data: JSON.stringify(c), contentType: "application/json", dataType: "json" }).then(
-                        function () { el("FarewellToken").value = ""; el("VisaToken").value = ""; Dashboard.hideLoadingMsg(); Dashboard.alert("Saved. Reload the web client to see the changes."); },
+                        function () { el("FarewellToken").value = ""; el("VisaToken").value = ""; el("ReportWebhookUrl").value = ""; Dashboard.hideLoadingMsg(); Dashboard.alert("Saved. Reload the web client to see the changes."); },
                         function (r) {
                             Dashboard.hideLoadingMsg();
                             var show = function (b) { Dashboard.alert((b && b.errors ? b.errors : ["Could not save the settings."]).join("\n")); };
