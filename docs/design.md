@@ -12,7 +12,6 @@
 - [The web files](#the-web-files)
 - [Supported Jellyfin versions](#supported-jellyfin-versions)
 - [The C# skeleton plan](#the-c-skeleton-plan)
-- [What is untested](#what-is-untested)
 - [What was cut from the original scripts](#what-was-cut-from-the-original-scripts)
 
 ## Status
@@ -20,7 +19,7 @@
 The `web/` folder (JavaScript and CSS) is written and tested against a fake jellyfin-web in jsdom. A **C# plugin
 skeleton** is in `plugin/`: it compiles (`dotnet build -c Release`, .NET SDK 10.0, `Jellyfin.Controller` 12.4.0), the
 web files are embedded in the DLL, and 294 xUnit tests (`dotnet test`) cover the pure logic: the `index.html` edit, the
-settings JSON, the asset allow-list, settings checks and the defaults. On 2026-11-21 it ran once in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else listed under "What is untested" has not run.
+settings JSON, the asset allow-list, settings checks and the defaults. On 2026-11-21 it ran once in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. What has not run is in the README's "Known limits".
 
 ## What the plugin does
 
@@ -346,26 +345,6 @@ callback signature and return handling (the code uses `static string Transform(P
 plugin uses), and which File Transformation versions work with Jellyfin 12.x (its README says each release is tied to
 one Jellyfin version). If the call fails, the plugin logs a warning and injects nothing.
 
-Steps still to do: (1) install File Transformation and this plugin in a throwaway Jellyfin 12.4, read its source or
-logs, and fix the registration; (2) fill the hub repository's `manifest.json` from a real release (the script prints the
-entry); (3) test the settings page, desktop, a phone browser and a TV browser.
-
-## What is untested
-
-- Everything in a real jellyfin-web. The tests use a fake `ApiClient`, a fake page and a fake `fetch`; they show the scripts
-  build the expected DOM, escape titles, respect settings and fail open. They do not show that the class names and page
-  structure of a real Jellyfin 12.x match (`#homeTab`, `.homeSectionsContainer`, `header.MuiAppBar-root`, `#moviesPage`).
-- Collection rows: the BoxSet lookup and the children query ran against a real Jellyfin 12.4.0 once (one collection, one title). The settings-page text box for them was never opened, and ordering and limits with a large collection are unchecked.
-- The CSS was only read, not looked at in a browser after the port; the original's visual checks were not repeated.
-- The TV layout and focus rules (carried over from a version that was checked on real TVs) have not been re-checked.
-- The next-season flow and the Jellyfin Enhanced endpoints it calls were taken from the original and not checked against
-  that plugin's current version.
-- File Transformation: verified once against 3.0.3.0 on Jellyfin 12.4.0 (its source, `PluginInterface.RegisterTransformation(JObject)`, was read and matches the payload `id, fileNamePattern, callbackAssembly, callbackClass, callbackMethod`; the callback is called with `{contents}` and a returned string replaces the page). Load order the other way round, other versions and upgrades are unverified.
-- Storage tags, the keep button and the travel routes: run on 2026-11-21 in a throwaway Jellyfin 12.4.0 (`test/real-jellyfin/run.sh`; now 104 checks) against fake Farewell and Visa services and sample `tiers.json` and `leaving.json`. That proved the plain `[Authorize]` policy (12.4 has no policy named `DefaultAuthorization`), the `Jellyfin-UserId` claim, the library lookup, every route's answers, the cool-down and that no answer holds a token or a path. Not run: the badge position on the real details page, the new settings fields on the real page, and a real Farewell, Visa or Tier.
-- The travel card: its routes ran in the real-Jellyfin check above against a fake Visa. Not run: where the card lands on the real Home page and a call to a real LomboVisa.
-- Report a problem: run on 2026-12-04 by `test/real-jellyfin/run.sh` (now 128 checks, all passing) in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0 and a fake chat webhook: off by default (404, anonymous 401), the webhook saved and returned blank with its set flag, `features.report` in `index.html`, a viewer's report gives 204 and the webhook gets exactly the server-built, cleaned and defanged message (with a User-Agent), a second report inside 10 minutes gives 429, bad bodies 400, an unknown id 404, a webhook that is not there 503 without using up the turn, a blank save keeps the webhook, and no answer holds the webhook key. Headless Chromium at 1280 and 390 pixels found the button on a real movie page, opened the dialog, picked a reason and sent a note with the keyboard only, saw the dialog fit the screen and the thank-you toast, and the webhook got the message. That run found one bug, now fixed: a movie with no fetched metadata keeps its folder name, so the title read "Space Test (2020) (2020)". Not run: a real Discord or Slack webhook, the button on series, season and episode pages (the library had only movies; jsdom covers them), the settings page's new fields in a browser, the TV layout, and the hourly cap in a real Jellyfin (unit tests only).
-- Genre rows, "Continue watching", the next-season flow, the header menu and the settings page's screen (only its routes were called), TV layouts and real clients, installing from a plugin repository (zip, checksum, manifest), and any real library were never run.
-- The wordmark's leaning "F" in the banner did not render as leaning in the PNG (the SVG attribute is ignored by the renderer used).
 
 ## What was cut from the original scripts
 

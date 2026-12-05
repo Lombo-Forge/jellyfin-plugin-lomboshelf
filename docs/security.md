@@ -99,15 +99,9 @@ posts to it; the browser never sees it.
   is only for reports.
 - Plain `http://` to another machine sends the message (and the address's key) unencrypted.
 
-## Not verified
+## Known limits
 
-Report a problem: run on 2026-12-04 by `test/real-jellyfin/run.sh` (now 128 checks, all passing) in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0 and a fake chat webhook: off by default (404, anonymous 401), the webhook saved and returned blank with its set flag, `features.report` in `index.html`, a viewer's report gives 204 and the webhook gets exactly the server-built, cleaned and defanged message (with a User-Agent), a second report inside 10 minutes gives 429, bad bodies 400, an unknown id 404, a webhook that is not there 503 without using up the turn, a blank save keeps the webhook, and no answer holds the webhook key. Headless Chromium at 1280 and 390 pixels found the button on a real movie page, opened the dialog, picked a reason and sent a note with the keyboard only, saw the dialog fit the screen and the thank-you toast, and the webhook got the message. That run found one bug, now fixed: a movie with no fetched metadata keeps its folder name, so the title read "Space Test (2020) (2020)". Not run: a real Discord or Slack webhook, the button on series, season and episode pages (the library had only movies; jsdom covers them), the settings page's new fields in a browser, the TV layout, and the hourly cap in a real Jellyfin (unit tests only).
-
-Keep and travel: unit tests (a fake client, a fake HTTP handler, no network) cover this, and on 2026-11-21 `test/real-jellyfin/run.sh` proved the routes in a real
-Jellyfin 12.4 against two small fake services (104 checks then, 128 now with the report checks, including that no answer holds a token or a path). It has not been run
-against a real Farewell, Visa or Tier. See the README's "What is not verified".
-
-`KeepSendsName`: unit tests cover the body with and without it, the name cleaning, a failed lookup and that the name comes only
-from the claim. The real-Jellyfin harness has a check for it (the fake Farewell records the body; it proves the caller's real
-user name arrives as `by` and appears in no answer), and it has passed (see the README). Not verified: a call to a real
-LomboFarewell 0.3.0 with its per-person limit on, and that the log holds no name in a real Jellyfin (the code logs a fixed line only).
+The routes for keep, travel, report and `KeepSendsName` are covered by unit tests and by the real-Jellyfin harness
+(`test/real-jellyfin/run.sh`, 128 checks), which proves among other things that no answer holds a token, a path, a
+webhook key or a user name. They have been called only against stand-in services, not a real LomboFarewell, LomboVisa,
+LomboTier, Discord or Slack. See the README's "Known limits".
