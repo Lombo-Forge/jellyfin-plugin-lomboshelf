@@ -14,4 +14,7 @@ public static class FeatureGate
     /// <summary>The travel card and its routes: switched on and Visa's address and token present.</summary>
     public static bool Travel(PluginConfiguration c) =>
         c.TravelEnabled && !string.IsNullOrWhiteSpace(c.VisaUrl) && !string.IsNullOrWhiteSpace(c.VisaToken);
+
+    /// <summary>The report button: switched on and a webhook stored.</summary>
+    public static bool Report(PluginConfiguration c) => c.ReportEnabled && !string.IsNullOrWhiteSpace(c.ReportWebhookUrl);
 }

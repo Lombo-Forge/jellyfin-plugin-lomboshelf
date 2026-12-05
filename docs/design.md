@@ -8,6 +8,7 @@
 - [Settings](#settings)
 - [Storage tags and the keep button](#storage-tags-and-the-keep-button)
 - [The travel card](#the-travel-card)
+- [Report a problem](#report-a-problem)
 - [The web files](#the-web-files)
 - [Supported Jellyfin versions](#supported-jellyfin-versions)
 - [The C# skeleton plan](#the-c-skeleton-plan)
@@ -18,7 +19,7 @@
 
 The `web/` folder (JavaScript and CSS) is written and tested against a fake jellyfin-web in jsdom. A **C# plugin
 skeleton** is in `plugin/`: it compiles (`dotnet build -c Release`, .NET SDK 10.0, `Jellyfin.Controller` 12.4.0), the
-web files are embedded in the DLL, and 166 xUnit tests (`dotnet test`) cover the pure logic: the `index.html` edit, the
+web files are embedded in the DLL, and 294 xUnit tests (`dotnet test`) cover the pure logic: the `index.html` edit, the
 settings JSON, the asset allow-list, settings checks and the defaults. On 2026-11-21 it ran once in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0: both plugins loaded, the registration worked, `index.html` carried the settings and the versioned `loader.js` tag, the asset and settings routes answered as designed (anonymous 401, normal user 403, admin 200, bad input 400), and headless Chromium showed the dark theme, a "New this week" row and a collection row on desktop and phone widths. Everything else listed under "What is untested" has not run.
 
 ## What the plugin does
@@ -33,6 +34,8 @@ settings JSON, the asset allow-list, settings checks and the defaults. On 2026-1
 - **Next-season prompt (off by default):** when someone finishes the last episode of a season in the library and the next
   season has aired and is not requested, ask once whether to request it, through Seerr via the Jellyfin Enhanced plugin.
 - **Header menu (off by default):** reorder the library links and fold some into a drop-down.
+- **Report a problem (off by default):** a button on movie, show, season and episode pages; a viewer picks what is wrong
+  and the server posts it to the admin's webhook.
 - **Theme:** a dark, streaming-style look with an accent colour. Every colour is a CSS variable and a plugin setting.
 
 ## How the files get into jellyfin-web
@@ -68,7 +71,7 @@ become `window.LomboShelfConfig`:
 ```json
 {
   "theme": { "accent": "#e50914", "bg": "#141414", "surface": "#1f1f1f", "text": "#e5e5e5", "muted": "#a3a3a3", "radius": "6px" },
-  "features": { "theme": true, "homeShelf": true, "browse": true, "nextSeason": false, "headerNav": false, "storageTags": false, "keep": false, "travel": false },
+  "features": { "theme": true, "homeShelf": true, "browse": true, "nextSeason": false, "headerNav": false, "storageTags": false, "keep": false, "travel": false, "report": false },
   "shelf": { "resume": true, "keepWatching": true, "newThisWeek": true, "genres": true, "genreLimit": 0 },
   "collectionRows": [{ "name": "Leaving soon", "title": "Going soon", "limit": 20 }],
   "browse": { "mergeLibraries": ["Movies", "4K Movies"] },
@@ -215,6 +218,51 @@ returned message as text (cut to 200 characters; a failure shows only "Could not
 Days outside 1 to `max_days` are not sent. On any error or an answer of the wrong shape the card is not shown, and the
 script waits 5 minutes before asking again.
 
+## Report a problem
+
+A fourth optional feature, **off by default**: a "Report a problem" button on the details page of a movie, series, season
+or episode. A signed-in viewer picks a reason and can add a short note; the server posts the report to a webhook the admin
+sets (Discord, or anything that takes a JSON `content` or `text` field, such as Slack or a bridge like Apprise). There is
+no list or history in the plugin: the webhook's channel is the record. The security notes are in [security.md](security.md).
+
+**Settings:**
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ReportEnabled` | false | Turns the button and its route on. A save with it on and no webhook is refused (400). |
+| `ReportWebhookUrl` | empty | **Secret** (a webhook URL holds its own key). `http` or `https`, a host, any path and query; no user name, spaces or `#fragment`; at most 500 characters. Returned blank with `ReportWebhookUrlSet`; a blank save keeps it; `ClearReportWebhookUrl: true` clears it; neither extra field is saved in the XML. A refused address is never repeated in the error text. |
+
+`features.report` is the only report value that reaches the browser, true only when the feature is on **and** a webhook is stored.
+
+**Route** (any signed-in user; `Cache-Control: no-store`):
+
+| Route | Answer |
+|---|---|
+| `POST /LomboShelf/report` | Body `{"itemId": "<id>", "reason": "<code>", "note": "<text>"}` (4 KB at most; `note` may be missing or null; no other or repeated key). `204` sent; `400` bad body or a reason not in the list; `404` the feature is off, or the item is unknown, not visible to this person, or not a movie, series, season or episode (all the same answer); `401` no verified user; `429` with `Retry-After`; `503 {"ok":false,"message":...}` no webhook stored (hand-edited settings) or the webhook did not take it. |
+
+Reason codes: `audio` (Wrong audio language), `sync` (Audio out of sync), `subs` (No subtitles, or wrong ones), `buffering`
+(Buffering or won't play), `version` (Wrong version or bad quality), `other` (Something else).
+
+The message is built on the server: `**Problem reported:** <title>: <reason>. From <Jellyfin user name>.` and, when there is a
+note, a second line `> <note>`. The title comes from the library for the verified caller, never from the browser: `The Show
+S02E05` for an episode, `The Show S02` for a season (`The Show Specials` for season 0), `Movie (2020)` for a movie with a year,
+the name for a series. The person is the `Jellyfin-UserId` claim. Every piece of text (title, name, note) is cleaned to one line
+of plain text (control characters and lone surrogates out, whitespace folded, trimmed; the note cut to 300 characters, the title
+to 200, the name to 60) and defanged: a zero-width space goes after every `@` and `<`, so `@everyone`, `@here`, `<@id>`, `<#id>`,
+`<@&id>` (and Slack's `<!channel>`) cannot ping or link. It is posted as `{"content": "...", "text": "..."}` with a `User-Agent`
+(Discord refuses requests without one), 10 second timeout, redirects not followed; any 2xx counts as sent.
+
+Limits, so the route cannot be used to spam the webhook: one report per person per title per 10 minutes, at most 5 per person
+per hour, and one send in flight at a time (429 with `Retry-After`). A send the webhook did not take does not count against the person.
+
+**`report-button.js`** (only when `features.report`): on a details page it asks Jellyfin for the item (the person's own
+`ApiClient`) and, for a movie, series, season or episode, adds a small "Report a problem" button at the end of the details text.
+It is hidden in the TV layout. The button opens a dialog (`role="dialog"`, `aria-modal`, labelled by its heading): six radio
+buttons in a fieldset, an optional note (`maxlength` 300) with a label, Cancel and "Send report" (off until a reason is picked).
+Escape and Cancel close it, Tab stays inside, focus returns to the button. Sent: the dialog closes and a "Thanks, the admin has
+been told." toast shows. Otherwise a fixed text shows in the dialog (`role="alert"`) and the person can try again. Everything is
+set with `textContent`; the plugin's own answer text is never shown.
+
 ## The web files
 
 | File | What |
@@ -228,6 +276,7 @@ script waits 5 minutes before asking again.
 | `web/storage-tag.js` | SSD / HDD badge on a details page. Off unless `features.storageTags`. Fail-open. |
 | `web/keep-button.js` | "Leaving in N days" note and "Keep it longer" button. Off unless `features.keep`. Fail-open. |
 | `web/travel-button.js` | Collapsed "Travelling?" card on Home. Off unless `features.travel`. Fail-open. |
+| `web/report-button.js` | "Report a problem" button and dialog on a details page. Off unless `features.report`. Fail-open. |
 | `web/lomboshelf.css` | Theme and layout. Colours are `--lshelf-*` variables. |
 
 Scripts only use the signed-in user's own `ApiClient` (their token and permissions), escape every title before it goes
@@ -257,9 +306,11 @@ plugin/
     Api/WebAssetsController.cs          GET /LomboShelf/web/{file}: embedded files, allow-list, anonymous
     Api/ConfigController.cs             GET/POST /LomboShelf/config: settings for the settings page, admin only, checked on save; the token is never returned
     Api/IntegrationController.cs        storage, leaving, keep and travel routes (signed-in users), see Storage tags and the keep button, The travel card
+    Api/ReportController.cs             the report route (signed-in users), see Report a problem
     Services/ContractFiles.cs           reads tiers.json / leaving.json (size, version, cache); StorageResolver; id normalising
     Services/Keep.cs                    FarewellClient (the keep call), KeepGuard (cooldown, one in flight)
     Services/Travel.cs                  VisaClient (the two travel calls), TravelGuard (its own cooldown and in-flight gate)
+    Services/Report.cs                  ReportText (clean, defang, title label, message), WebhookSender, ReportGuard (limits)
     Services/ItemAccess.cs              the seam in front of Jellyfin's library and users
     Services/FeatureGate.cs             "feature is on" in one place
     Services/IndexTransform.cs          pure: settings -> window.LomboShelfConfig JSON; html -> html with both script tags
@@ -312,6 +363,7 @@ entry); (3) test the settings page, desktop, a phone browser and a TV browser.
 - File Transformation: verified once against 3.0.3.0 on Jellyfin 12.4.0 (its source, `PluginInterface.RegisterTransformation(JObject)`, was read and matches the payload `id, fileNamePattern, callbackAssembly, callbackClass, callbackMethod`; the callback is called with `{contents}` and a returned string replaces the page). Load order the other way round, other versions and upgrades are unverified.
 - Storage tags, the keep button and the travel routes: run on 2026-11-21 in a throwaway Jellyfin 12.4.0 (`test/real-jellyfin/run.sh`; now 104 checks) against fake Farewell and Visa services and sample `tiers.json` and `leaving.json`. That proved the plain `[Authorize]` policy (12.4 has no policy named `DefaultAuthorization`), the `Jellyfin-UserId` claim, the library lookup, every route's answers, the cool-down and that no answer holds a token or a path. Not run: the badge position on the real details page, the new settings fields on the real page, and a real Farewell, Visa or Tier.
 - The travel card: its routes ran in the real-Jellyfin check above against a fake Visa. Not run: where the card lands on the real Home page and a call to a real LomboVisa.
+- Report a problem: run on 2026-12-04 by `test/real-jellyfin/run.sh` (now 128 checks, all passing) in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0 and a fake chat webhook: off by default (404, anonymous 401), the webhook saved and returned blank with its set flag, `features.report` in `index.html`, a viewer's report gives 204 and the webhook gets exactly the server-built, cleaned and defanged message (with a User-Agent), a second report inside 10 minutes gives 429, bad bodies 400, an unknown id 404, a webhook that is not there 503 without using up the turn, a blank save keeps the webhook, and no answer holds the webhook key. Headless Chromium at 1280 and 390 pixels found the button on a real movie page, opened the dialog, picked a reason and sent a note with the keyboard only, saw the dialog fit the screen and the thank-you toast, and the webhook got the message. That run found one bug, now fixed: a movie with no fetched metadata keeps its folder name, so the title read "Space Test (2020) (2020)". Not run: a real Discord or Slack webhook, the button on series, season and episode pages (the library had only movies; jsdom covers them), the settings page's new fields in a browser, the TV layout, and the hourly cap in a real Jellyfin (unit tests only).
 - Genre rows, "Continue watching", the next-season flow, the header menu and the settings page's screen (only its routes were called), TV layouts and real clients, installing from a plugin repository (zip, checksum, manifest), and any real library were never run.
 - The wordmark's leaning "F" in the banner did not render as leaning in the PNG (the SVG attribute is ignored by the renderer used).
 

@@ -653,3 +653,133 @@ test("travel: no card on other pages, on errors or on a junk answer, and no call
     assert.equal(calls.length, 1, "no retry within the back-off: " + JSON.stringify(r));
   }
 });
+
+// ---- report a problem (off by default; posts to the plugin's own route, which holds the webhook) ----
+const reportCfg = { features: { report: true } };
+// A details page whose ApiClient knows the item's type (the button only shows for a movie, series, season or episode).
+function reportPage(type = "Episode", extra = {}) {
+  const p = detailsPage(reportCfg, extra);
+  const get = p.w.ApiClient.getJSON;
+  p.w.ApiClient.getJSON = async (url) => (url.split("?")[0] === "/Users/u1/Items/" + ID ? { Id: ID, Type: type, Name: "<b>Pilot</b>" } : get(url));
+  return p;
+}
+const key = (w, k, shift = false) => w.document.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, shiftKey: shift, bubbles: true }));
+
+test("report: nothing by default; the loader loads it only when switched on", async () => {
+  const { w } = detailsPage({});
+  const calls = withFetch(w, {});
+  w.eval(src("report-button.js"));
+  await tick(80);
+  assert.equal(calls.length, 0);
+  assert.equal(w.document.querySelector("#lshelf-report"), null);
+  const a = page({ cfg: { features: { homeShelf: false, browse: false } } });
+  a.w.eval(src("loader.js"));
+  assert.equal(a.w.LomboShelfConfig.features.report, false);
+  const b = page({ cfg: { features: { homeShelf: false, browse: false, report: true } } });
+  b.w.eval(src("loader.js"));
+  await tick(30);
+  b.w.document.head.querySelector('script[src$="ui.js"]').onload();
+  await tick(30);
+  assert.deepEqual([...b.w.document.head.querySelectorAll("script")].map((s) => s.src.split("/").pop()), ["ui.js", "report-button.js"]);
+});
+
+test("report: the button shows on a movie, series, season or episode page only, and not in the TV layout", async () => {
+  for (const type of ["Movie", "Series", "Season", "Episode"]) {
+    const { w } = reportPage(type);
+    w.eval(src("report-button.js"));
+    await tick(80);
+    const b = w.document.querySelector("#lshelf-report button");
+    assert.equal(b.textContent, "Report a problem", type);
+    assert.equal(b.getAttribute("aria-haspopup"), "dialog");
+    assert.ok(w.document.querySelector("#lshelf-report").parentNode.matches(".itemDetailPage:not(.hide) .detailSection"));
+  }
+  for (const type of ["Person", "BoxSet", "MusicAlbum"]) {
+    const { w } = reportPage(type);
+    w.eval(src("report-button.js"));
+    await tick(80);
+    assert.equal(w.document.querySelector("#lshelf-report"), null, type);
+  }
+  const tv = reportPage("Movie");
+  tv.w.document.documentElement.classList.add("layout-tv");
+  tv.w.eval(src("report-button.js"));
+  await tick(80);
+  assert.equal(tv.w.document.querySelector("#lshelf-report"), null, "TV layout");
+  const failing = detailsPage(reportCfg);   // the item lookup fails: nothing, and the page is untouched
+  failing.w.eval(src("report-button.js"));
+  await tick(80);
+  assert.equal(failing.w.document.querySelector("#lshelf-report"), null);
+});
+
+test("report: the dialog is accessible, sends exactly itemId, reason and note, and closes with a thank-you", async () => {
+  const { w } = reportPage();
+  const calls = withFetch(w, { "POST /LomboShelf/report": { status: 204 } });
+  w.eval(src("report-button.js"));
+  await tick(80);
+  const opener = w.document.querySelector("#lshelf-report button");
+  opener.click();
+  const box = w.document.querySelector("#lshelf-report-dialog [role=dialog]");
+  assert.equal(box.getAttribute("aria-modal"), "true");
+  assert.equal(w.document.getElementById(box.getAttribute("aria-labelledby")).textContent, "Report a problem");
+  const radios = [...box.querySelectorAll("input[type=radio]")];
+  assert.deepEqual(radios.map((r) => r.value), ["audio", "sync", "subs", "buffering", "version", "other"]);
+  assert.ok(radios.every((r) => r.closest("label")), "every reason has a label");
+  assert.equal(box.querySelector("fieldset legend").textContent, "What is wrong with this title?");
+  const note = box.querySelector("textarea");
+  assert.equal(note.maxLength, 300);
+  assert.equal(w.document.querySelector('label[for="' + note.id + '"]').textContent, "Anything else? (optional)");
+  assert.equal(w.document.activeElement, radios[0], "focus starts on the first reason");
+  const send = [...box.querySelectorAll("button")].find((b) => b.textContent === "Send report");
+  assert.ok(send.disabled, "nothing to send until a reason is picked");
+  radios[1].click();
+  assert.ok(!send.disabled);
+  note.value = '<img src=x onerror="alert(1)"> it drifts';
+  send.click();
+  await tick(80);
+  const post = calls.find((c) => c.key === "POST /LomboShelf/report");
+  assert.deepEqual(JSON.parse(post.opts.body), { itemId: ID, reason: "sync", note: '<img src=x onerror="alert(1)"> it drifts' });
+  assert.equal(post.opts.headers["Content-Type"], "application/json");
+  assert.equal(post.opts.headers.Authorization, 'MediaBrowser Token="tok"');
+  assert.equal(w.document.querySelector("#lshelf-report-dialog"), null, "closed");
+  assert.equal(w.document.activeElement, opener, "focus goes back to the button");
+  assert.equal(w.document.querySelector(".lshelf-toast[role=status]").textContent, "Thanks, the admin has been told.");
+  assert.equal(w.document.querySelector("img"), null, "nothing typed became HTML");
+});
+
+test("report: Escape and Cancel close it, Tab stays inside, and errors show as text without closing", async () => {
+  const { w } = reportPage();
+  let answer = { status: 429, body: { ok: false, message: "<b>server text</b>" } };
+  withFetch(w, { "POST /LomboShelf/report": () => answer });
+  w.eval(src("report-button.js"));
+  await tick(80);
+  const opener = w.document.querySelector("#lshelf-report button");
+  opener.click();
+  key(w, "Escape");
+  assert.equal(w.document.querySelector("#lshelf-report-dialog"), null, "Escape closes");
+  assert.equal(w.document.activeElement, opener);
+  opener.click();
+  const box = () => w.document.querySelector("#lshelf-report-dialog [role=dialog]");
+  [...box().querySelectorAll("button")].find((b) => b.textContent === "Cancel").click();
+  assert.equal(w.document.querySelector("#lshelf-report-dialog"), null, "Cancel closes");
+  opener.click();
+  const first = box().querySelector("input");
+  key(w, "Tab", true);
+  const cancel = [...box().querySelectorAll("button")].find((b) => b.textContent === "Cancel");
+  assert.equal(w.document.activeElement, cancel, "Shift+Tab from the first wraps to the last enabled control (Send is off until a reason is picked)");
+  box().querySelectorAll("input")[5].click();
+  const send = [...box().querySelectorAll("button")].pop();
+  send.focus();
+  key(w, "Tab");
+  assert.equal(w.document.activeElement, first, "Tab from the last wraps to the first");
+  for (const [r, text] of [[{ status: 429 }, "You reported this a moment ago. Try again later."], [{ status: 404 }, "This title cannot be reported."],
+    [{ status: 503, body: { ok: false, message: "reports are not set up" } }, "Could not send the report. Try again in a minute."],
+    [{ reject: true }, "Could not send the report. Try again in a minute."]]) {
+    answer = r;
+    send.click();
+    await tick(60);
+    const err = box().querySelector("[role=alert]");
+    assert.ok(!err.hidden);
+    assert.equal(err.textContent, text);
+    assert.equal(box().querySelector("b"), null);
+    assert.ok(!send.disabled, "can try again");
+  }
+});

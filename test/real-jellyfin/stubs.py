@@ -1,8 +1,9 @@
-"""Two tiny fake services for the real-Jellyfin check: a fake Farewell (keep) and a fake Visa (travel). Run by run.sh.
+"""Tiny fake services for the real-Jellyfin check: a fake Farewell (keep), a fake Visa (travel) and a fake chat webhook
+(report a problem). Run by run.sh.
 
 They share the throwaway Jellyfin container's network, so the plugin reaches them at 127.0.0.1 and nothing else can.
 Standard library only. Each request is appended to /stub/seen.jsonl (service, method, path, whether the bearer token was
-right, the parsed body, as received) so check.py can see exactly what the plugin sent. The token itself is never written anywhere.
+right, the parsed body, as received; for the webhook the User-Agent in place of the token check) so check.py can see exactly what the plugin sent. The token itself is never written anywhere.
 /stub/admins.txt (written by check.py) lists the user ids the fake Visa treats as administrators.
 """
 
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 STUB = "/stub"
 FAREWELL_TOKEN = os.environ["LF_FAREWELL_TOKEN"]
 VISA_TOKEN = os.environ["LF_VISA_TOKEN"]
+WEBHOOK_KEY = os.environ["LF_WEBHOOK_KEY"]
 HEX = re.compile(r"^[0-9a-f]{32}$")
 MAX_DAYS = 14
 
@@ -161,6 +163,24 @@ class Visa(Base):
         return 200, out
 
 
+class Webhook(Base):
+    """A fake chat webhook (report a problem): records what arrived and answers 204, as Discord does."""
+
+    service = "webhook"
+
+    def handle_any(self, method):
+        body = self.read_body() if method == "POST" else None
+        log(
+            "webhook",
+            method,
+            "/hook" if self.path == "/hook/" + WEBHOOK_KEY else "other",
+            self.headers.get("User-Agent", ""),
+            body,
+        )
+        self.send_response(204)
+        self.end_headers()
+
+
 def serve(handler, port):
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -168,6 +188,7 @@ def serve(handler, port):
 
 serve(Visa, 18097)
 serve(Farewell, 18098)
+serve(Webhook, 18100)
 print("ready", flush=True)
 while True:
     time.sleep(3600)

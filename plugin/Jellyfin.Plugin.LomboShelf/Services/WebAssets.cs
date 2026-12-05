@@ -14,6 +14,7 @@ public static class WebAssets
         ["storage-tag.js"] = "text/javascript",
         ["keep-button.js"] = "text/javascript",
         ["travel-button.js"] = "text/javascript",
+        ["report-button.js"] = "text/javascript",
         ["lomboshelf.css"] = "text/css"
     };
 

@@ -198,3 +198,19 @@ html.lshelf-browse-on header.MuiAppBar-root button[title="View settings"] { disp
 .layout-tv .lshelf-travel { font-size: 20px; }
 .layout-tv .lshelf-storage-tag { font-size: 18px; }
 .layout-tv .lshelf-keep-box { font-size: 20px; }
+/* Report a problem (report-button.js): a quiet link-style button on a details page and a small dialog */
+.lshelf-report { margin: .6em 0; }
+.lshelf-report-open { background: none; border: 0; padding: 0 2px; min-height: 44px; font: inherit; font-size: .9em; color: var(--lshelf-muted); text-decoration: underline; cursor: pointer; }
+.lshelf-report-open:hover { color: var(--lshelf-text); }
+.lshelf-report-dialog .lshelf-dialog-box { max-height: 100%; overflow: auto; }
+.lshelf-report-reasons { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lshelf-report-reasons legend { padding: 0; margin-bottom: 6px; }
+.lshelf-report-opt { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--lshelf-line); cursor: pointer; }
+.lshelf-report-opt input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--lshelf-accent); }
+.lshelf-report-note-label { display: block; margin: 12px 0 6px; color: var(--lshelf-muted); font-size: .95em; }
+.lshelf-report-note { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 8px 10px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .25);
+  background: var(--lshelf-bg); color: var(--lshelf-text); font: inherit; resize: vertical; }
+.lshelf-report-err { margin: 0 0 12px; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--lshelf-accent); color: var(--lshelf-text); }
+.lshelf-report-dialog .lshelf-btn[disabled] { opacity: .5; cursor: default; }
+.lshelf-report-open:focus-visible, .lshelf-report-dialog input:focus-visible, .lshelf-report-dialog textarea:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.layout-tv .lshelf-report { display: none !important; }

@@ -34,6 +34,9 @@ public class ConfigController : ControllerBase
         config.VisaToken = ConfigSanitizer.MergeVisaToken(config, plugin.Configuration.VisaToken);
         config.ClearVisaToken = false;
         config.VisaTokenSet = false;
+        config.ReportWebhookUrl = ConfigSanitizer.MergeWebhook(config, plugin.Configuration.ReportWebhookUrl);
+        config.ClearReportWebhookUrl = false;
+        config.ReportWebhookUrlSet = false;
         var errors = ConfigSanitizer.Sanitize(config);
         if (errors.Count > 0)
         {

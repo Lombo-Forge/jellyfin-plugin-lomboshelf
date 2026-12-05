@@ -54,10 +54,57 @@ Both are off by default. Each holds one token on the server and calls one other 
 - Plain `http://` to another machine sends the token unencrypted. Use `https://` or keep both apps on the same host or a
   private network.
 
+## Report a problem (webhook)
+
+Off by default. The server holds one secret, the webhook address (a Discord or Slack webhook URL carries its own key), and
+posts to it; the browser never sees it.
+
+**What it trusts**
+
+- Jellyfin's own sign-in: the person is the `Jellyfin-UserId` claim, and their name in the message is looked up on the server.
+- The library: the title in the message is built on the server from the item id, for that person, and only for a movie,
+  series, season or episode they can see. The browser sends an id, a reason code and a note, never a title or a name.
+- The address the administrator saves (administrators only): `http://` or `https://`, a host, any path and query, no user
+  name, spaces or fragment.
+
+**What it refuses**
+
+- Any use while the feature is off: 404. No webhook stored: 503. No verified user: 401.
+- A body that is not exactly `itemId`, `reason` and an optional `note` (any other or repeated key, a wrong type, over 4 KB),
+  or a reason outside the six codes: 400. An unknown, hidden or other kind of item: 404, the same answer for each.
+- More than one report per person per title per 10 minutes, more than 5 per person per hour, or a second send while one is
+  in flight: 429 with `Retry-After`.
+- Redirects from the webhook are not followed; a timeout of more than 10 seconds, an error status or an exception becomes 503
+  with a fixed text.
+
+**What it cleans**
+
+- The note, the title and the person's name are each cut to one line of plain text (control characters out, whitespace
+  folded, at most 300, 200 and 60 characters), then defanged: a zero-width space after every `@` and `<`, so `@everyone`,
+  `@here`, `<@id>`, `<#id>` and `<@&id>` cannot ping anyone. Markdown such as `**bold**` in a note is left as typed: it can
+  change how the message looks in the channel, not who is told.
+
+**What it never logs or returns**
+
+- The webhook address is never logged, never put in an answer (the settings route returns it blank plus a "webhook is saved"
+  flag, and a blank save keeps the stored one), never put in `window.LomboShelfConfig` or `index.html`, and never repeated
+  in a settings error. Log lines say only that a report was not accepted (with the HTTP status) or not sent (with the exception
+  type name).
+
+**What still holds**
+
+- Like the tokens, the address sits in the plugin's XML settings file. Anyone who can read Jellyfin's config folder can post
+  to that webhook.
+- Any signed-in person can send up to 5 reports an hour; with many accounts that is still many messages. Use a channel that
+  is only for reports.
+- Plain `http://` to another machine sends the message (and the address's key) unencrypted.
+
 ## Not verified
 
-Unit tests (a fake client, a fake HTTP handler, no network) cover this, and on 2026-11-21 `test/real-jellyfin/run.sh` proved the routes in a real
-Jellyfin 12.4 against two small fake services (104 checks, including that no answer holds a token or a path). It has not been run
+Report a problem: run on 2026-12-04 by `test/real-jellyfin/run.sh` (now 128 checks, all passing) in a throwaway Jellyfin 12.4.0 with File Transformation 3.0.3.0 and a fake chat webhook: off by default (404, anonymous 401), the webhook saved and returned blank with its set flag, `features.report` in `index.html`, a viewer's report gives 204 and the webhook gets exactly the server-built, cleaned and defanged message (with a User-Agent), a second report inside 10 minutes gives 429, bad bodies 400, an unknown id 404, a webhook that is not there 503 without using up the turn, a blank save keeps the webhook, and no answer holds the webhook key. Headless Chromium at 1280 and 390 pixels found the button on a real movie page, opened the dialog, picked a reason and sent a note with the keyboard only, saw the dialog fit the screen and the thank-you toast, and the webhook got the message. That run found one bug, now fixed: a movie with no fetched metadata keeps its folder name, so the title read "Space Test (2020) (2020)". Not run: a real Discord or Slack webhook, the button on series, season and episode pages (the library had only movies; jsdom covers them), the settings page's new fields in a browser, the TV layout, and the hourly cap in a real Jellyfin (unit tests only).
+
+Keep and travel: unit tests (a fake client, a fake HTTP handler, no network) cover this, and on 2026-11-21 `test/real-jellyfin/run.sh` proved the routes in a real
+Jellyfin 12.4 against two small fake services (104 checks then, 128 now with the report checks, including that no answer holds a token or a path). It has not been run
 against a real Farewell, Visa or Tier. See the README's "What is not verified".
 
 `KeepSendsName`: unit tests cover the body with and without it, the name cleaning, a failed lookup and that the name comes only
